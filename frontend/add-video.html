@@ -125,7 +125,12 @@ document.getElementById("videoForm").addEventListener("submit", async e=>{
 async function removeVideo(videoId){
   if(!confirm("Remove this video?")) return;
   try {
-    const res = await fetch(`${API_BASE}/courses/${courseId}/remove-video/${videoId}`, { method:"DELETE" });
+    
+const res = await fetch(
+  `${API_BASE.replace("/api", "")}/staff/courses/${courseId}/videos/${videoId}`,
+  { method: "DELETE" }
+);
+
     if(res.ok){ alert("✅ Video removed"); loadVideos(); }
   } catch(err){ console.error(err); }
 }

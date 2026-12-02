@@ -133,68 +133,91 @@ function removeLastQuestion() {
 
   let existingAssessmentId = null; // ஏற்கனவே உள்ள Assessment-ன் ID-ஐ சேமிக்க
 
-async function loadExistingAssessment() {
+
+  async function loadExistingAssessment() {
     if (!courseId) return;
 
+    const loggedInUser = JSON.parse(localStorage.getItem("user") || "null");
+    const staffId = loggedInUser?.id || loggedInUser?._id;
+
+    if (!staffId) {
+        console.error("Staff ID not found");
+        return;
+    }
+
     try {
-        const res = await fetch(`${API_BASE}/assessments/student/${courseId}`);
+        const res = await fetch(
+            `${API_BASE}/assessments/staff/${staffId}`
+        );
+
         const data = await res.json();
-        
-        if (data.success && data.questions && data.questions.length > 0) {
-            
-            existingAssessmentId = data._id; 
-            document.getElementById("assessTitle").value = data.title;
-            
-            // 🛑 1. தற்போதைய கேள்விகளை நீக்க (மிக முக்கியம்)
-            questions = [];
-            document.getElementById("questions").innerHTML = "";
 
-            // ✅ 2. திரும்பப் பெற்ற கேள்விகளைக் கொண்டு Form-ஐ நிரப்ப (Populating logic)
-            data.questions.forEach((q, qIndex) => {
-                const idx = qIndex;
-                const wrapper = document.createElement("div");
-                wrapper.className = "question-box";
-                wrapper.id = `qbox${idx}`;
-                
-                // HTML-ல் value-ஐ நிரப்பப்பட்டுள்ளது
-                wrapper.innerHTML = `
-                    <label>Q${idx+1} — Question</label>
-                    <input type="text" id="q${idx}" placeholder="Enter question text" value="${q.question}" />
-
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
-                        <div>
-                            <label>Option 1</label>
-                            <input type="text" id="q${idx}opt0" placeholder="Option 1" value="${q.options[0] || ''}" />
-                        </div>
-                        <div>
-                            <label>Option 2</label>
-                            <input type="text" id="q${idx}opt1" placeholder="Option 2" value="${q.options[1] || ''}" />
-                        </div>
-                        <div>
-                            <label>Option 3</label>
-                            <input type="text" id="q${idx}opt2" placeholder="Option 3" value="${q.options[2] || ''}" />
-                        </div>
-                        <div>
-                            <label>Option 4</label>
-                            <input type="text" id="q${idx}opt3" placeholder="Option 4" value="${q.options[3] || ''}" />
-                        </div>
-                    </div>
-
-                    <div style="margin-top:8px;">
-                        <label>Correct answer index (0-3)</label>
-                        <input type="number" id="q${idx}ans" min="0" max="3" value="${q.answer}" />
-                    </div>
-                `;
-                document.getElementById("questions").appendChild(wrapper);
-                questions.push(idx); // questions array-ஐ update செய்கிறது
-            });
-            
-            alert("Existing Assessment loaded for editing.");
+        if (!res.ok || !data.success) {
+            console.error("Failed to load assessments:", data);
+            return;
         }
+
+        const assessment = (data.assessments || []).find(
+            item => String(item.courseId?._id || item.courseId) === String(courseId)
+        );
+
+        if (!assessment) {
+            console.log("No existing assessment for this course.");
+            return;
+        }
+
+        existingAssessmentId = assessment._id;
+
+        document.getElementById("assessTitle").value = assessment.title;
+
+        questions = [];
+        document.getElementById("questions").innerHTML = "";
+
+        assessment.questions.forEach((q, idx) => {
+            const wrapper = document.createElement("div");
+            wrapper.className = "question-box";
+            wrapper.id = `qbox${idx}`;
+
+            wrapper.innerHTML = `
+                <label>Q${idx + 1} — Question</label>
+                <input type="text" id="q${idx}" />
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
+                    ${[0, 1, 2, 3].map(j => `
+                        <div>
+                            <label>Option ${j + 1}</label>
+                            <input type="text" id="q${idx}opt${j}" />
+                        </div>
+                    `).join("")}
+                </div>
+
+                <div style="margin-top:8px;">
+                    <label>Correct answer index (0-3)</label>
+                    <input type="number" id="q${idx}ans" min="0" max="3" />
+                </div>
+            `;
+
+            document.getElementById("questions").appendChild(wrapper);
+
+            document.getElementById(`q${idx}`).value = q.question || "";
+
+            for (let j = 0; j < 4; j++) {
+                document.getElementById(`q${idx}opt${j}`).value =
+                    q.options?.[j] || "";
+            }
+
+            document.getElementById(`q${idx}ans`).value = q.answer;
+
+            questions.push(idx);
+        });
+
+        console.log("Existing assessment loaded:", assessment);
+
     } catch (error) {
         console.error("Error loading existing assessment:", error);
     }
 }
+
 // assessment.js: saveAssessment function-ஐ மாற்றவும்
 
 async function saveAssessment() {
@@ -202,8 +225,8 @@ async function saveAssessment() {
     const courseId = document.getElementById("courseIdInput").value.trim();
     // 🛑 குறிப்பு: staffId-ஐ நீங்கள் எங்கிருந்தோ பெற வேண்டும் (உதாரணமாக localStorage அல்லது ஒரு Global Variable-ல் இருந்து)
     // இந்தக் குறியீட்டில் இல்லாததால், நான் அதை 'STAF001' என்று அனுமானிக்கிறேன்.
-    const staffId = "STAF001"; // இதை உங்கள் அசல் staffId-ஐ கொண்டு மாற்றவும்.
-
+    const loggedInUser = JSON.parse(localStorage.getItem("user") || "null");
+    const staffId = loggedInUser?.id || loggedInUser?._id || "";
     if (!title) { alert("Assessment title is required."); return; }
     if (!courseId || courseId === "Select from dashboard") { 
         alert("Course ID is missing. Please select a course from the dashboard."); 
@@ -307,7 +330,15 @@ setTimeout(() => {
     }
 }, 1000);
 //addQuestion();
-loadStaffAssessments();
+const loggedInUser = JSON.parse(localStorage.getItem("user") || "null");
+
+const staffId = loggedInUser?.id || loggedInUser?._id;
+
+if (staffId) {
+    loadStaffAssessments(staffId);
+} else {
+    console.error("Staff ID not found in localStorage");
+}
 </script>
 </body>
 </html>

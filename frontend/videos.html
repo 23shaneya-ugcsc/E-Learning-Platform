@@ -476,6 +476,8 @@ async function loadCourse() {
           const videoUrl = v.url.startsWith("http")
             ? v.url
             : `${SERVER_BASE}${v.url}`;
+          console.log("Video URL from DB:", v.url);
+          console.log("Final Video URL:", videoUrl);
 
           return `
             <div class="card">

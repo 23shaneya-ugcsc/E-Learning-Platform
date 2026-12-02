@@ -2,6 +2,9 @@
 const express = require("express");
 const router = express.Router();
 const mongoose = require("mongoose");
+const User = require("../models/User");
+const Course = require("../models/Course");
+const Enrollment = require("../models/Enrollment");
 
 // ✅ Ensure Assessment model
 // ✅ Ensure Assessment model
@@ -25,7 +28,18 @@ try {
 router.post("/", async (req, res) => {
   try {
     const { courseId, staffId, title, questions } = req.body;
-    if (!courseId || !title || !Array.isArray(questions) || questions.length === 0) {
+    if (
+      !courseId ||
+      !staffId ||
+      !title ||
+      !Array.isArray(questions) ||
+      questions.length === 0
+  ) {
+      return res.status(400).json({
+          success: false,
+          message: "Missing courseId, staffId, title or questions"
+      });
+  }{
       return res.status(400).json({ success: false, message: "Missing courseId, title or questions" });
     }
 
@@ -187,5 +201,57 @@ router.get("/", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// PUT /api/assessments/:id - Update existing assessment
+router.put("/:id", async (req, res) => {
+  try {
+      const { courseId, staffId, title, questions } = req.body;
+
+      if (
+          !courseId ||
+          !staffId ||
+          !title ||
+          !Array.isArray(questions) ||
+          questions.length === 0
+      ) {
+          return res.status(400).json({
+              success: false,
+              message: "Missing required assessment details"
+          });
+      }
+
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+          return res.status(400).json({
+              success: false,
+              message: "Invalid Assessment ID"
+          });
+      }
+
+      const updatedAssessment = await Assessment.findByIdAndUpdate(
+          req.params.id,
+          { courseId, staffId, title, questions },
+          { new: true, runValidators: true }
+      );
+
+      if (!updatedAssessment) {
+          return res.status(404).json({
+              success: false,
+              message: "Assessment not found"
+          });
+      }
+
+      res.json({
+          success: true,
+          assessment: updatedAssessment
+      });
+
+  } catch (err) {
+      console.error("Error updating assessment:", err);
+      res.status(500).json({
+          success: false,
+          error: err.message
+      });
+  }
+}); 
 
 module.exports = router;
