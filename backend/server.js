@@ -318,16 +318,32 @@ app.use(express.static(path.join(__dirnameFull, "../frontend")));
 /* ==============================
    COURSE MANAGEMENT (Admin + Staff)
 ================================*/
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     let folder = "uploads/others";
-    if (file.fieldname === "ppt") folder = "uploads/ppt";
-    if (file.fieldname === "video") folder = "uploads/videos";
-    fs.mkdirSync(folder, { recursive: true });
-    cb(null, folder);
+
+    if (file.fieldname === "ppt") {
+      folder = "uploads/ppt";
+    }
+
+    if (file.fieldname === "video") {
+      folder = "uploads/videos";
+    }
+
+    // Save inside backend folder using absolute path
+    const fullPath = path.join(__dirname, folder);
+
+    fs.mkdirSync(fullPath, { recursive: true });
+
+    cb(null, fullPath);
   },
-  filename: (req, file, cb) => cb(null, Date.now() + "-" + file.originalname)
+
+  filename: (req, file, cb) => {
+    cb(null, Date.now() + "-" + file.originalname);
+  }
 });
+
 const upload = multer({ storage });
 
 // Add/Update/Delete course, PPT, Video (keep your existing code, no changes)
