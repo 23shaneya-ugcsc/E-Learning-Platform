@@ -353,7 +353,10 @@ body {
 const API_BASE = "https://e-learning-platform-v5u2.onrender.com/api";
 const SERVER_BASE = "https://e-learning-platform-v5u2.onrender.com";
 
-const courseId = new URLSearchParams(window.location.search).get("course");
+
+const params = new URLSearchParams(window.location.search);
+const courseId = params.get("course") || params.get("courseId");
+
 const studentId = localStorage.getItem("studentId");
 
 let totalVideos = 0;
