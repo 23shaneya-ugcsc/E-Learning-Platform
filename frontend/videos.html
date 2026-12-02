@@ -403,21 +403,24 @@ function updateProgressUI() {
     `${percentage}%`;
 }
 
+
 function updateProgressUI() {
   const percentage = totalVideos > 0
-    ? Math.round(
-        ((completedVideos + currentVideoFraction) / totalVideos) * 100
+    ? Math.min(
+        100,
+        Math.round(
+          ((completedVideos + currentVideoFraction) / totalVideos) * 100
+        )
       )
     : 0;
 
-  const safePercentage = Math.min(100, percentage);
-
   document.getElementById("progressText").textContent =
-    `Course Progress: ${safePercentage}% (${completedVideos}/${totalVideos} videos completed)`;
+    `Course Progress: ${percentage}% (${completedVideos}/${totalVideos} videos completed)`;
 
   document.getElementById("overallProgressBar").style.width =
-    `${safePercentage}%`;
+    `${percentage}%`;
 }
+
 
 /* ---------------- VIDEO PROGRESS ---------------- */
 
@@ -477,18 +480,29 @@ async function loadCourse() {
 
     // Get saved progress from student profile
     
-const courseProgress = (student.videoProgress || []).find(
-  p => String(p.courseId) === String(courseId)
-);
 
-const watchedVideos = courseProgress
-  ? (courseProgress.watchedVideos || []).map(String)
-  : [];
+    // Get saved progress from student profile
+    const studentRes = await fetch(`${API_BASE}/students/${studentId}`);
+    const student = await studentRes.json();
 
-completedVideos = watchedVideos.length;
+    if (!studentRes.ok) {
+      throw new Error(student.message || "Unable to load student progress");
+    }
 
+    const courseProgress = (student.videoProgress || []).find(
+      p => String(p.courseId) === String(courseId)
+    );
+
+    const watchedVideos = courseProgress
+      ? (courseProgress.watchedVideos || []).map(String)
+      : [];
+
+    completedVideos = watchedVideos.length;
+
+    currentVideoFraction = 0;
 
     updateProgressUI();
+
 
     const videoList = document.getElementById("video-list");
 
@@ -546,7 +560,12 @@ videoList.querySelectorAll("video").forEach((video, index) => {
       return;
     }
 
-    currentVideoFraction = video.currentTime / video.duration;
+    currentVideoFraction = Math.min(
+  1,
+  video.currentTime / video.duration
+);
+
+updateProgressUI();
 
     updateProgressUI();
   });
@@ -592,11 +611,16 @@ videoList.querySelectorAll("video").forEach((video, index) => {
         }).join("")
       : "<p>No PPT files.</p>";
 
-  } catch (err) {
-    console.error("Course loading error:", err);
-    document.getElementById("video-list").textContent =
-      "Unable to load course videos.";
-  }
+  
+} catch (err) {
+  console.error("Course loading error:", err);
+
+  document.getElementById("video-list").textContent =
+    "Course loading failed: " + err.message;
+
+  alert("Course loading failed: " + err.message);
+}
+
 }
 
 /* ---------------- ASSESSMENT ---------------- */
