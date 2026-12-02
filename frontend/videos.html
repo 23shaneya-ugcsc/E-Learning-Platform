@@ -358,6 +358,7 @@ const studentId = localStorage.getItem("studentId");
 
 let totalVideos = 0;
 let completedVideos = 0;
+let currentVideoFraction = 0;
 
 if (!studentId) {
   window.location.href = "login.html";
@@ -397,6 +398,22 @@ function updateProgressUI() {
 
   document.getElementById("overallProgressBar").style.width =
     `${percentage}%`;
+}
+
+function updateProgressUI() {
+  const percentage = totalVideos > 0
+    ? Math.round(
+        ((completedVideos + currentVideoFraction) / totalVideos) * 100
+      )
+    : 0;
+
+  const safePercentage = Math.min(100, percentage);
+
+  document.getElementById("progressText").textContent =
+    `Course Progress: ${safePercentage}% (${completedVideos}/${totalVideos} videos completed)`;
+
+  document.getElementById("overallProgressBar").style.width =
+    `${safePercentage}%`;
 }
 
 /* ---------------- VIDEO PROGRESS ---------------- */
@@ -456,16 +473,17 @@ async function loadCourse() {
     totalVideos = videos.length;
 
     // Get saved progress from student profile
-    const studentRes = await fetch(`${API_BASE}/students/${studentId}`);
-    const student = await studentRes.json();
+    
+const courseProgress = (student.videoProgress || []).find(
+  p => String(p.courseId) === String(courseId)
+);
 
-    const enrolledCourse = (student.enrolledCourses || []).find(
-      c => String(c._id) === String(courseId)
-    );
+const watchedVideos = courseProgress
+  ? (courseProgress.watchedVideos || []).map(String)
+  : [];
 
-    completedVideos = enrolledCourse
-      ? enrolledCourse.completedVideos || 0
-      : 0;
+completedVideos = watchedVideos.length;
+
 
     updateProgressUI();
 
@@ -501,18 +519,50 @@ async function loadCourse() {
       : "<p>No videos uploaded.</p>";
 
     // Attach video completion events
-    videoList.querySelectorAll("video").forEach((video, index) => {
-      const videoId = video.dataset.videoId;
+    
+videoList.querySelectorAll("video").forEach((video, index) => {
+  const videoId = video.dataset.videoId;
 
-      video.addEventListener("ended", async () => {
-        await markVideoCompleted(videoId, video);
+  // Video already completed in MongoDB?
+  const isAlreadyCompleted = watchedVideos.includes(String(videoId));
 
-        if (video.dataset.completed === "true") {
-          document.getElementById(`videoStatus${index}`).textContent =
-            "✓ Completed";
-        }
-      });
-    });
+  if (isAlreadyCompleted) {
+    video.dataset.completed = "true";
+
+    document.getElementById(`videoStatus${index}`).textContent =
+      "✓ Completed";
+  }
+
+  // Progress moves while watching
+  video.addEventListener("timeupdate", () => {
+    if (
+      video.dataset.completed === "true" ||
+      !video.duration ||
+      !Number.isFinite(video.duration)
+    ) {
+      return;
+    }
+
+    currentVideoFraction = video.currentTime / video.duration;
+
+    updateProgressUI();
+  });
+
+  // Save completed video in MongoDB when video ends
+  video.addEventListener("ended", async () => {
+    await markVideoCompleted(videoId, video);
+
+    if (video.dataset.completed === "true") {
+      currentVideoFraction = 0;
+
+      document.getElementById(`videoStatus${index}`).textContent =
+        "✓ Completed";
+
+      updateProgressUI();
+    }
+  });
+});
+
 
     // PPT download only - no completion tracking
     const pptList = document.getElementById("ppt-list");
